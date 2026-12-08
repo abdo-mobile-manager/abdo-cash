@@ -51,8 +51,10 @@ adb shell pm grant "$PKG" android.permission.READ_SMS
 adb shell pm grant "$PKG" android.permission.RECEIVE_SMS
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
 adb shell am start -n "$PKG/.MainActivity"
-sleep 8
-snap 01-home; dump 01-home
+sleep 6
+snap 01-home
+# the WebView accessibility tree can be empty for the first second or two, so wait for real text
+wait_for_text 01-home 'المتاح'
 if grep -q 'المتاح' artifacts/01-home.xml; then echo "CHECK OK: home screen rendered"; else echo "CHECK FAIL: home screen"; fi
 
 echo "=== add an income of 750 ==="
@@ -61,6 +63,10 @@ echo "income button at ${QX:-none} ${QY:-none}"
 [ -n "$QX" ] && tap "$QX" "$QY"
 wait_for_text 02-form 'حفظ العملية'
 read AX AY <<< "$(first_input artifacts/02-form.xml)"
+if [ -z "$AX" ]; then
+  read LX LY <<< "$(center_of artifacts/02-form.xml 'المبلغ')"
+  if [ -n "$LX" ]; then AX=$LX; AY=$((LY + 70)); echo "no EditText node, using the label position"; fi
+fi
 echo "amount input at ${AX:-none} ${AY:-none}"
 [ -n "$AX" ] && tap "$AX" "$AY"
 adb shell input text "750"
@@ -74,7 +80,7 @@ read SX SY <<< "$(center_of artifacts/03-filled.xml 'حفظ العملية')"
 echo "save button at ${SX:-none} ${SY:-none}"
 [ -n "$SX" ] && tap "$SX" "$SY"
 sleep 3
-snap 04-saved; dump 04-saved
+snap 04-saved; wait_for_text 04-saved 'آخر العمليات'
 if grep -q '750' artifacts/04-saved.xml; then echo "CHECK OK: 750 saved and shown"; else echo "CHECK FAIL: amount not shown after save"; fi
 
 echo "=== incoming wallet SMS ==="
@@ -86,8 +92,8 @@ echo "=== force-stop and reopen (data must survive) ==="
 adb shell am force-stop "$PKG"
 sleep 2
 adb shell am start -n "$PKG/.MainActivity"
-sleep 8
-snap 06-after-restart; dump 06-after-restart
+sleep 6
+snap 06-after-restart; wait_for_text 06-after-restart 'المتاح'
 if grep -q '750' artifacts/06-after-restart.xml; then echo "CHECK OK: 750 survived force-stop and restart"; else echo "CHECK FAIL: data lost on restart"; fi
 
 echo "=== open the SMS tab and look for the queued message ==="
@@ -95,7 +101,7 @@ read MX MY <<< "$(center_of artifacts/06-after-restart.xml '✉')"
 echo "sms button at ${MX:-none} ${MY:-none}"
 [ -n "$MX" ] && tap "$MX" "$MY"
 sleep 3
-snap 07-sms-queue; dump 07-sms-queue
+snap 07-sms-queue; wait_for_text 07-sms-queue 'الرسايل'
 if grep -q '300' artifacts/07-sms-queue.xml; then echo "CHECK OK: incoming wallet SMS parsed and queued"; else echo "CHECK FAIL: SMS not queued"; fi
 if grep -q 'تأكيد' artifacts/07-sms-queue.xml; then echo "CHECK OK: confirm action offered"; fi
 snap 08-final
