@@ -35,6 +35,24 @@ for n in root.iter('node'):
             print((x1+x2)//2, (y1+y2)//2); break
 PY
 }
+tap_text() {
+  local label="$1" max="${2:-6}" i xy
+  for i in $(seq 1 "$max"); do
+    dump "tap$i"
+    xy=$(center_of "artifacts/tap$i.xml" "$label")
+    if [ -n "$xy" ]; then
+      set -- $xy
+      tap "$1" "$2"
+      echo "tapped '$label' at $1,$2"
+      return 0
+    fi
+    adb shell input swipe 540 1600 540 900 250
+    sleep 2
+  done
+  echo "NOT FOUND: $label"
+  return 1
+}
+
 wait_for_text() {
   for i in $(seq 1 15); do
     dump "$1"
@@ -58,9 +76,7 @@ wait_for_text 01-home 'المتاح'
 if grep -q 'المتاح' artifacts/01-home.xml; then echo "CHECK OK: home screen rendered"; else echo "CHECK FAIL: home screen"; fi
 
 echo "=== add an income of 750 ==="
-read QX QY <<< "$(center_of artifacts/01-home.xml 'دخل')"
-echo "income button at ${QX:-none} ${QY:-none}"
-[ -n "$QX" ] && tap "$QX" "$QY"
+tap_text 'دخل' 4
 wait_for_text 02-form 'حفظ العملية'
 read AX AY <<< "$(first_input artifacts/02-form.xml)"
 if [ -z "$AX" ]; then
@@ -73,15 +89,14 @@ adb shell input text "750"
 sleep 2
 adb shell input tap 540 120
 sleep 2
-adb shell input swipe 540 1500 540 800 300
-sleep 1
-dump 03-filled
-read SX SY <<< "$(center_of artifacts/03-filled.xml 'حفظ العملية')"
-echo "save button at ${SX:-none} ${SY:-none}"
-[ -n "$SX" ] && tap "$SX" "$SY"
+tap_text 'حفظ العملية' 6
 sleep 3
 snap 04-saved; wait_for_text 04-saved 'آخر العمليات'
-if grep -q '750' artifacts/04-saved.xml; then echo "CHECK OK: 750 saved and shown"; else echo "CHECK FAIL: amount not shown after save"; fi
+if grep -q '750' artifacts/04-saved.xml && grep -q 'آخر العمليات' artifacts/04-saved.xml; then
+  echo "CHECK OK: 750 saved and shown on the dashboard"
+else
+  echo "CHECK FAIL: amount not shown on the dashboard after save"
+fi
 
 echo "=== incoming wallet SMS ==="
 adb emu sms send 01012345678 "تم تحويل مبلغ 300 جنيه من 01098765432 إلى محفظتك. رصيدك الحالي 1,234.50 جنيه"
@@ -97,9 +112,7 @@ snap 06-after-restart; wait_for_text 06-after-restart 'المتاح'
 if grep -q '750' artifacts/06-after-restart.xml; then echo "CHECK OK: 750 survived force-stop and restart"; else echo "CHECK FAIL: data lost on restart"; fi
 
 echo "=== open the SMS tab and look for the queued message ==="
-read MX MY <<< "$(center_of artifacts/06-after-restart.xml '✉')"
-echo "sms button at ${MX:-none} ${MY:-none}"
-[ -n "$MX" ] && tap "$MX" "$MY"
+tap_text 'الرسايل' 3
 sleep 3
 snap 07-sms-queue; wait_for_text 07-sms-queue 'الرسايل'
 if grep -q '300' artifacts/07-sms-queue.xml; then echo "CHECK OK: incoming wallet SMS parsed and queued"; else echo "CHECK FAIL: SMS not queued"; fi
