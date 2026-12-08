@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 export JAVA_HOME="${JAVA_HOME:-/tmp/jdk}"; export PATH="$JAVA_HOME/bin:$PATH"
 # Builds a signed release APK with the Android SDK build-tools only (no Gradle).
-set -euo pipefail
+set -euxo pipefail
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/tmp/sdk}}"
-BT="$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
+if [ -d "$SDK/build-tools/34.0.0" ]; then BT="$SDK/build-tools/34.0.0/"; else BT="$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"; fi
 if [ -d "$SDK/platforms/android-34" ]; then PLAT="$SDK/platforms/android-34"; else PLAT="$(ls -d "$SDK"/platforms/android-*/ | sort -V | tail -1)"; fi
 JAR="$PLAT/android.jar"
 VERSION_CODE="${APP_VERSION_CODE:-1}"
