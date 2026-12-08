@@ -63,6 +63,7 @@
     }
     C.seed(S);
     refreshSmsQueue();
+    autoPostQueue();
     document.addEventListener('click', onClick, false);
     sheetEl.addEventListener('click', function (e) { if (e.target === sheetEl) closeSheet(); });
     if (ABDO.hasPin()) showLock(); else startApp();
@@ -613,6 +614,28 @@
     updateBadge();
   }
 
+  function autoPostQueue() {
+    if (!S.settings.autoPost) return;
+    var keep = [];
+    var posted = 0;
+    pending.forEach(function (item) {
+      var p = item.parsed || C.parseSms(item.address, item.body);
+      var acc = C.matchAccount(S, item);
+      if (p.confidence === 'high' && acc && p.amount) {
+        var guess = C.smsToOp(S, item, acc.id);
+        var r = C.addOp(S, guess);
+        if (r.ok) { posted++; return; }
+      }
+      keep.push(item);
+    });
+    if (posted) {
+      pending = keep;
+      storeQueue();
+      save();
+      toast(posted + ' رسالة اتحولت لعملية تلقائي');
+    }
+  }
+
   function storeQueue() {
     try { ABDO.setPending(JSON.stringify(pending)); } catch (e) { }
     updateBadge();
@@ -634,6 +657,7 @@
     S.settings.lastSmsScan = Date.now();
     save();
     storeQueue();
+    autoPostQueue();
     toast(added ? added + ' رسالة جديدة' : 'مفيش رسايل جديدة');
     render();
   }
