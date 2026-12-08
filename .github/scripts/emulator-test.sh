@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Installs the APK on a clean emulator, saves a record, sends a wallet SMS, force-stops the app
+# and reopens it, then checks the record and the queued message are still there.
+set -x
+PKG=com.abdocash.app
+mkdir -p artifacts
+
+snap() { adb shell screencap -p "/sdcard/$1.png" && adb pull "/sdcard/$1.png" "artifacts/$1.png" >/dev/null; }
+dump() { adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1; adb pull "/sdcard/$1.xml" "artifacts/$1.xml" >/dev/null 2>&1; }
+tap() { adb shell input tap "$1" "$2"; sleep 1; }
+center_of() {
+  python3 - "$1" "$2" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+f, sub = sys.argv[1], sys.argv[2]
+try: root = ET.parse(f).getroot()
+except Exception: sys.exit(1)
+c = []
+for n in root.iter('node'):
+    t = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+    if sub in t and n.get('bounds'):
+        x1,y1,x2,y2 = map(int, re.findall(r'-?\d+', n.get('bounds')))
+        if x2 > x1 and y2 > y1: c.append((len(t), (x1+x2)//2, (y1+y2)//2))
+if c: c.sort(); print(c[0][1], c[0][2])
+PY
+}
+first_input() {
+  python3 - "$1" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+try: root = ET.parse(sys.argv[1]).getroot()
+except Exception: sys.exit(1)
+for n in root.iter('node'):
+    if n.get('class','').endswith('EditText') and n.get('bounds'):
+        x1,y1,x2,y2 = map(int, re.findall(r'-?\d+', n.get('bounds')))
+        if x2 > x1 and y2 > y1:
+            print((x1+x2)//2, (y1+y2)//2); break
+PY
+}
+wait_for_text() {
+  for i in $(seq 1 15); do
+    dump "$1"
+    if grep -q -- "$2" "artifacts/$1.xml" 2>/dev/null; then echo "found '$2' after $i dumps"; return 0; fi
+    sleep 3
+  done
+  echo "TIMEOUT waiting for '$2'"; return 1
+}
+
+adb logcat -c || true
+echo "=== install ==="
+adb install -r /tmp/app.apk; echo "install exit=$?"
+adb shell pm grant "$PKG" android.permission.READ_SMS
+adb shell pm grant "$PKG" android.permission.RECEIVE_SMS
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+adb shell am start -n "$PKG/.MainActivity"
+sleep 8
+snap 01-home; dump 01-home
+if grep -q 'المتاح' artifacts/01-home.xml; then echo "CHECK OK: home screen rendered"; else echo "CHECK FAIL: home screen"; fi
+
+echo "=== add an income of 750 ==="
+read QX QY <<< "$(center_of artifacts/01-home.xml 'دخل')"
+echo "income button at ${QX:-none} ${QY:-none}"
+[ -n "$QX" ] && tap "$QX" "$QY"
+wait_for_text 02-form 'حفظ العملية'
+read AX AY <<< "$(first_input artifacts/02-form.xml)"
+echo "amount input at ${AX:-none} ${AY:-none}"
+[ -n "$AX" ] && tap "$AX" "$AY"
+adb shell input text "750"
+sleep 2
+adb shell input tap 540 120
+sleep 2
+adb shell input swipe 540 1500 540 800 300
+sleep 1
+dump 03-filled
+read SX SY <<< "$(center_of artifacts/03-filled.xml 'حفظ العملية')"
+echo "save button at ${SX:-none} ${SY:-none}"
+[ -n "$SX" ] && tap "$SX" "$SY"
+sleep 3
+snap 04-saved; dump 04-saved
+if grep -q '750' artifacts/04-saved.xml; then echo "CHECK OK: 750 saved and shown"; else echo "CHECK FAIL: amount not shown after save"; fi
+
+echo "=== incoming wallet SMS ==="
+adb emu sms send 01012345678 "تم تحويل مبلغ 300 جنيه من 01098765432 إلى محفظتك. رصيدك الحالي 1,234.50 جنيه"
+sleep 6
+snap 05-after-sms
+
+echo "=== force-stop and reopen (data must survive) ==="
+adb shell am force-stop "$PKG"
+sleep 2
+adb shell am start -n "$PKG/.MainActivity"
+sleep 8
+snap 06-after-restart; dump 06-after-restart
+if grep -q '750' artifacts/06-after-restart.xml; then echo "CHECK OK: 750 survived force-stop and restart"; else echo "CHECK FAIL: data lost on restart"; fi
+
+echo "=== open the SMS tab and look for the queued message ==="
+read MX MY <<< "$(center_of artifacts/06-after-restart.xml '✉')"
+echo "sms button at ${MX:-none} ${MY:-none}"
+[ -n "$MX" ] && tap "$MX" "$MY"
+sleep 3
+snap 07-sms-queue; dump 07-sms-queue
+if grep -q '300' artifacts/07-sms-queue.xml; then echo "CHECK OK: incoming wallet SMS parsed and queued"; else echo "CHECK FAIL: SMS not queued"; fi
+if grep -q 'تأكيد' artifacts/07-sms-queue.xml; then echo "CHECK OK: confirm action offered"; fi
+snap 08-final
+adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|firstInstallTime|lastUpdateTime" | tee artifacts/package-info.txt
+adb logcat -d > artifacts/logcat.txt || true
