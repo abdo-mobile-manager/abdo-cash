@@ -65,6 +65,13 @@
     refreshSmsQueue();
     autoPostQueue();
     document.addEventListener('click', onClick, false);
+    document.addEventListener('focusin', function (e) {
+      var t = e.target && e.target.tagName;
+      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') document.body.classList.add('kb');
+    });
+    document.addEventListener('focusout', function () {
+      setTimeout(function () { document.body.classList.remove('kb'); }, 120);
+    });
     sheetEl.addEventListener('click', function (e) { if (e.target === sheetEl) closeSheet(); });
     if (ABDO.hasPin()) showLock(); else startApp();
     window.ABDO_CB = onNativeCallback;

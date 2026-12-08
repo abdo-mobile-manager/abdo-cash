@@ -87,8 +87,11 @@ echo "amount input at ${AX:-none} ${AY:-none}"
 [ -n "$AX" ] && tap "$AX" "$AY"
 adb shell input text "750"
 sleep 2
-adb shell input tap 540 120
-sleep 2
+if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+  echo "keyboard is up, closing it with BACK"
+  adb shell input keyevent 4
+  sleep 2
+fi
 tap_text 'حفظ العملية' 6
 sleep 3
 snap 04-saved; wait_for_text 04-saved 'آخر العمليات'
