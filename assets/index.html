@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0A1512">
+<title>Abdo Cash</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="lock" class="lock hidden">
+  <div class="lock-inner">
+    <img src="logo.png" class="lock-logo" alt="">
+    <div class="lock-title">Abdo Cash</div>
+    <div id="lockHint" class="lock-hint">اكتب الرقم السري</div>
+    <div id="lockDots" class="dots"></div>
+    <div id="pad" class="pad"></div>
+    <button class="btn ghost" data-action="biometric" id="btnBio">البصمة</button>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <header class="hdr">
+    <button class="hbtn" data-action="menu" aria-label="القائمة">☰</button>
+    <div class="brand"><img src="logo.png" alt=""><span id="hdrTitle">Abdo Cash</span></div>
+    <button class="hbtn" data-action="sms" aria-label="الرسايل">✉<span id="smsBadge" class="badge hidden">0</span></button>
+  </header>
+  <main id="screen" class="screen"></main>
+  <nav class="tabs">
+    <button data-action="tab:home"><span class="ico">⌂</span>الرئيسية</button>
+    <button data-action="tab:accounts"><span class="ico">▤</span>الحسابات</button>
+    <button data-action="tab:new" class="tab-add"><span class="ico">+</span>عملية</button>
+    <button data-action="tab:people"><span class="ico">☺</span>الناس</button>
+    <button data-action="tab:reports"><span class="ico">▦</span>التقارير</button>
+  </nav>
+</div>
+
+<div id="sheet" class="sheet hidden"><div class="sheet-body" id="sheetBody"></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
