@@ -329,6 +329,18 @@ sleep 3
 adb emu sms send 01012345678 "$MSG" || echo "  (adb emu sms send failed)"
 sleep 4
 adb shell am force-stop "$PKG"; sleep 2; start_app
+# a PIN was set earlier, so the app boots locked: open it with the same PIN
+LOCKED=0
+for i in $(seq 1 8); do
+  f=$(nxt); dump "$f"
+  if grep -q 'pad1' "artifacts/$f.xml" 2>/dev/null; then LOCKED=1; break; fi
+  sleep 2
+done
+if [ "$LOCKED" = "1" ]; then
+  echo "  (app booted locked, entering the PIN)"
+  for k in 1 2 3 4; do tap_raw_id "pad$k"; done
+  sleep 3
+fi
 tap_raw_text 'الرسايل'
 for i in 1 2 3 4 5; do
   T=$(title); [ "$T" = "رسايل المحافظ" ] && break; tap_raw_text 'الرسايل'; sleep 2
