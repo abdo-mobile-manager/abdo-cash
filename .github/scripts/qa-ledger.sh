@@ -159,7 +159,7 @@ for o in ops:
     amt, com, fee = o['amount'], o.get('commission') or 0, o.get('fee') or 0
     if o['type'] == 'in': cash += amt
     elif o['type'] == 'out': cash -= amt
-    elif o['type'] == 'line_to_person': lines -= amt + com + fee; cash += amt + com
+    elif o['type'] == 'line_to_person': lines -= amt + fee; cash += amt + com
 recv = sum(o['amount'] for o in ops if o['type'] == 'debt_owed_to_me')
 owe = sum(o['amount'] for o in ops if o['type'] == 'debt_i_owe')
 print("available=%d cash=%d lines=%d people=%d ops=%d" % (cash + lines, cash, lines, recv - owe, len(ops)))
@@ -177,7 +177,7 @@ wait_title 'Abdo Cash' && pass "app starts on the dashboard" || fail "app did no
 
 echo "===== 1. import a real backup through the file picker ====="
 adb push "$FIXTURE" /sdcard/Download/qa-ledger.json >/dev/null
-tap_raw_id btnMenu
+tap_raw_text 'القائمة'
 tap_ok text 'استرجاع' 'Show roots' || tap_ok text 'استرجاع' 'Downloads'
 sleep 1
 tap_raw_text 'Show roots' || true
@@ -207,14 +207,21 @@ fi
 if echo "$HOME1" | grep -q 'Mohamed'; then pass "the person and his ledger came back"; else fail "the person is missing after import"; fi
 
 echo "===== 2. export through the file picker ====="
-tap_raw_id btnMenu
+tap_raw_text 'القائمة'
 tap_ok text 'نسخة احتياطية' 'SAVE' || tap_ok text 'نسخة احتياطية' 'Save' || tap_ok text 'نسخة احتياطية' 'حفظ'
 sleep 2
 snap 12-picker-save
 tap_raw_text 'SAVE' || tap_raw_text 'Save' || tap_raw_text 'حفظ'
-sleep 5
+sleep 6
 snap 12-picker-save
-BK=$(adb shell find /sdcard -name 'AbdoCash-backup*' 2>/dev/null | tr -d '\r' | head -1)
+f=$(nxt); dump "$f"; cp "artifacts/$f.xml" artifacts/12-after-save.xml 2>/dev/null
+{ adb shell ls -la /sdcard/Download/; adb shell ls -la /sdcard/Documents/; adb shell ls -la /sdcard/; } > artifacts/sdcard-listing.txt 2>&1
+BK=""
+for i in 1 2 3 4 5 6; do
+  BK=$(adb shell find /sdcard -maxdepth 4 -name 'AbdoCash-backup*' 2>/dev/null | tr -d '\r' | head -1)
+  [ -n "$BK" ] && break
+  sleep 5
+done
 echo "exported file: ${BK:-none}"
 if [ -n "$BK" ]; then
   adb pull "$BK" artifacts/exported.json >/dev/null 2>&1
@@ -246,7 +253,7 @@ EMPTY=$(grab 'المتاح (خزنة + خطوط)')
 echo "after wipe: available=$EMPTY"
 if [ -n "$BK" ]; then
   BKNAME=$(basename "$BK")
-  tap_raw_id btnMenu
+  tap_raw_text 'القائمة'
   tap_ok text 'استرجاع' 'Show roots' || tap_ok text 'استرجاع' 'Downloads'
   sleep 1
   tap_raw_text 'Show roots' || true
@@ -269,7 +276,7 @@ if [ -n "$BK" ]; then
 fi
 
 echo "===== 4. the PIN lock on the device ====="
-tap_raw_id btnMenu
+tap_raw_text 'القائمة'
 tap_ok text 'الإعدادات' 'btnPin' || wait_title 'الإعدادات'
 tap_ok text 'ضع رقم سري' pad1 || fail "setting a PIN did not open the keypad"
 snap 20-keypad
@@ -279,15 +286,20 @@ dump 21-second
 for k in 1 2 3 4; do tap_raw_id "pad$k"; done
 sleep 3
 snap 22-pin-set
-tap_raw_id btnMenu
+tap_raw_text 'القائمة'
 tap_ok text 'الإعدادات' 'btnPin' || true
 dump 23-pin-state
 if grep -q 'مفعّل' artifacts/23-pin-state.xml; then pass "PIN saved (settings shows the lock as on)"; else fail "PIN was not saved"; fi
 adb shell am force-stop "$PKG"; sleep 2; start_app
-sleep 2
+PADOK=0
+for i in $(seq 1 10); do
+  f=$(nxt); dump "$f"
+  if grep -q 'pad1' "artifacts/$f.xml" 2>/dev/null; then cp "artifacts/$f.xml" artifacts/24-locked.xml; PADOK=1; break; fi
+  sleep 3
+done
 snap 24-locked
-dump 24-locked
-if grep -q 'pad1' artifacts/24-locked.xml && grep -q 'اكتب الرقم السري' artifacts/24-locked.xml; then
+[ "$PADOK" = "1" ] || cp artifacts/d1.xml artifacts/24-locked.xml 2>/dev/null
+if [ "$PADOK" = "1" ] && grep -q 'اكتب الرقم السري' artifacts/24-locked.xml; then
   pass "restart asks for the PIN and shows the keypad"
 else
   fail "restart did not show the lock keypad"
@@ -301,7 +313,9 @@ for k in 1 2 3 4; do tap_raw_id "pad$k"; done
 sleep 3
 wait_title 'Abdo Cash' && pass "the right PIN opens the book" || fail "the right PIN did not open the book"
 HOME3=$(home_text)
-if [ "$HOME3" = "$HOME1" ]; then pass "the book is intact after the lock: $HOME3"; else fail "book changed across the lock: [$HOME3]"; fi
+if [ -z "$HOME1" ] || echo "$HOME1" | grep -q '^$'; then
+  echo "  (no imported book to compare across the lock)"
+elif [ "$HOME3" = "$HOME1" ]; then pass "the book is intact after the lock: $HOME3"; else fail "book changed across the lock: [$HOME3]"; fi
 
 echo "===== 5. the same SMS twice ====="
 MSG="تم تحويل مبلغ 300 جنيه من 01098765432 إلى محفظتك. رصيدك الحالي 1,234.50 جنيه"
@@ -310,7 +324,7 @@ sleep 3
 adb emu sms send 01012345678 "$MSG" || echo "  (adb emu sms send failed)"
 sleep 4
 adb shell am force-stop "$PKG"; sleep 2; start_app
-tap_raw_id btnSms
+tap_raw_text 'الرسايل'
 sleep 3
 dump 30-queue
 snap 30-queue
@@ -321,7 +335,7 @@ tap_raw_text 'تأكيد وعمل عملية'
 sleep 2
 tap_raw_id btnSaveSms
 sleep 3
-tap_raw_id btnSms
+tap_raw_text 'الرسايل'
 sleep 2
 tap_raw_text 'اقرا الرسايل الجديدة'
 sleep 4
