@@ -95,8 +95,8 @@
     var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'];
     pad.innerHTML = keys.map(function (k) {
       if (k === 'bio') return '<button id="padBio" data-action="biometric" class="wide">☝</button>';
-      if (k === 'del') return '<button id="padDel" data-action="pad-del">⌫</button>';
-      return '<button id="pad' + k + '" data-action="pad-' + k + '">' + k + '</button>';
+      if (k === 'del') return '<button id="padDel" data-action="pad:del">⌫</button>';
+      return '<button id="pad' + k + '" data-action="pad:' + k + '">' + k + '</button>';
     }).join('');
     $('btnBio').classList.toggle('hidden', !(ABDO.biometricAvailable() && ABDO.biometricEnabled()));
     if (ABDO.biometricAvailable() && ABDO.biometricEnabled()) setTimeout(function () { ABDO.promptBiometric(); }, 350);
@@ -979,7 +979,7 @@
       case 'sms': go('sms'); refreshSmsQueue(); return;
       case 'biometric': ABDO.promptBiometric(); return;
       case 'lock:now': closeSheet(); showLock(); return;
-      case 'pin:set': closeSheet(); ui.pinMode = 'set-first'; ui.pinFirst = ''; ui.pinBuf = ''; $('app').classList.add('hidden'); $('lock').classList.remove('hidden'); $('lockHint').textContent = 'اكتب رقم سري جديد (٤ أرقام على الأقل)'; renderDots(); $('btnBio').classList.add('hidden'); return;
+      case 'pin:set': closeSheet(); showLock(); ui.pinMode = 'set-first'; ui.pinFirst = ''; ui.pinBuf = ''; $('lockHint').textContent = 'اكتب رقم سري جديد (٤ أرقام على الأقل)'; renderDots(); $('btnBio').classList.add('hidden'); return;
       case 'bio:toggle': {
         if (!ABDO.biometricAvailable()) { toast('البصمة مش متاحة على الجهاز'); return; }
         if (!ABDO.hasPin()) { toast('حط رقم سري الأول'); return; }

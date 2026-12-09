@@ -29,8 +29,8 @@ jobs:
 
       - name: Build the APK under test
         env:
-          APP_VERSION_CODE: '2'
-          APP_VERSION_NAME: '1.0.1'
+          APP_VERSION_CODE: '3'
+          APP_VERSION_NAME: '1.0.2'
         run: |
           bash build.sh
           cp /tmp/build/abdo-cash.apk /tmp/app.apk

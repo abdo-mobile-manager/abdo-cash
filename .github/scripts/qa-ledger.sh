@@ -136,13 +136,18 @@ sleep 2
 for k in 1 2 3 4; do tap_id "pad$k"; done
 sleep 3
 snap 02-pin-set
-dump 02-pin-set
-if grep -q 'المتاح' artifacts/02-pin-set.xml; then pass "PIN set and app reopened"; else fail "PIN set did not return to the app"; fi
+tap_id btnMenu
+tap_text 'الإعدادات' 3
+wait_id btnPin || true
+dump 02-pin-state
+if grep -q 'مفعّل' artifacts/02-pin-state.xml; then pass "PIN saved (settings shows the lock as on)"; else fail "PIN was not saved"; fi
+tap_id tabHome
 adb shell am force-stop "$PKG"; sleep 2; start_app
 wait_id pad1 || fail "lock screen after restart"
 snap 03-lock
 dump 03-lock
-if grep -q 'اكتب الرقم السري' artifacts/03-lock.xml; then pass "restart asks for the PIN"; else fail "restart did not ask for the PIN"; fi
+if grep -q 'اكتب الرقم السري' artifacts/03-lock.xml && grep -q 'pad1' artifacts/03-lock.xml; then pass "restart asks for the PIN with a working keypad"; else fail "restart did not show the lock keypad"; fi
+if grep -q 'المتاح' artifacts/03-lock.xml; then fail "the dashboard is visible behind the lock"; else pass "the book is not visible while locked"; fi
 for i in 1 2 3; do for k in 9 9 9 9; do tap_id pad9; done; sleep 1; done
 dump 04-wrongpin
 snap 04-wrongpin
@@ -151,7 +156,7 @@ for k in 1 2 3 4; do tap_id "pad$k"; done
 sleep 3
 dump 05-unlocked
 snap 05-unlocked
-if grep -q 'المتاح' artifacts/05-unlocked.xml; then pass "correct PIN opens the book"; else fail "correct PIN did not open the book"; fi
+if grep -q 'اكتب الرقم السري' artifacts/05-unlocked.xml; then fail "still locked after the correct PIN"; else pass "correct PIN opens the book"; fi
 
 echo "===== 1a. build a dummy ledger ====="
 tap_id tabAccounts
@@ -226,8 +231,11 @@ show menu
 sleep 4
 dump 11-picker
 snap 11-picker
-tap_text 'Save' 3 || tap_text 'SAVE' 2 || tap_text 'حفظ' 2
-sleep 4
+SAVED=0
+for tgt in action_menu_save; do tap_id "$tgt" && SAVED=1 && break; done
+[ "$SAVED" = "1" ] || tap_text 'SAVE' 2 || tap_text 'Save' 2 || tap_text 'حفظ' 2
+sleep 5
+show after-save
 adb shell ls -la /sdcard/Download/ > artifacts/download-listing.txt 2>&1
 BACKUP=$(adb shell ls /sdcard/Download/ | tr -d '\r' | grep -i 'AbdoCash-backup' | head -1)
 echo "backup file: ${BACKUP:-none}"
@@ -268,8 +276,8 @@ show menu2
 sleep 4
 dump 13-importpicker
 snap 13-importpicker
-tap_text 'Downloads' 3 || { tap_text 'Show roots' 2; tap_text 'Downloads' 3; }
-sleep 2
+tap_text 'Downloads' 3 || { tap_text 'Show roots' 2 || tap_text 'القوائم' 2; sleep 1; tap_text 'Downloads' 3; }
+sleep 3
 dump 14-downloads
 tap_text "$BACKUP" 3
 sleep 3
