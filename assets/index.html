@@ -21,17 +21,17 @@
 
 <div id="app" class="app hidden">
   <header class="hdr">
-    <button class="hbtn" data-action="menu" aria-label="القائمة">☰</button>
+    <button class="hbtn" id="btnMenu" data-action="menu" aria-label="القائمة">☰</button>
     <div class="brand"><img src="logo.png" alt=""><span id="hdrTitle">Abdo Cash</span></div>
-    <button class="hbtn" data-action="sms" aria-label="الرسايل">✉<span id="smsBadge" class="badge hidden">0</span></button>
+    <button class="hbtn" id="btnSms" data-action="sms" aria-label="الرسايل">✉<span id="smsBadge" class="badge hidden">0</span></button>
   </header>
   <main id="screen" class="screen"></main>
   <nav class="tabs">
-    <button data-action="tab:home"><span class="ico">⌂</span>الرئيسية</button>
-    <button data-action="tab:accounts"><span class="ico">▤</span>الحسابات</button>
-    <button data-action="tab:new" class="tab-add"><span class="ico">+</span>عملية</button>
-    <button data-action="tab:people"><span class="ico">☺</span>الناس</button>
-    <button data-action="tab:reports"><span class="ico">▦</span>التقارير</button>
+    <button id="tabHome" data-action="tab:home"><span class="ico">⌂</span>الرئيسية</button>
+    <button id="tabAccounts" data-action="tab:accounts"><span class="ico">▤</span>الحسابات</button>
+    <button id="tabNew" data-action="tab:new" class="tab-add"><span class="ico">+</span>عملية</button>
+    <button id="tabPeople" data-action="tab:people"><span class="ico">☺</span>الناس</button>
+    <button id="tabReports" data-action="tab:reports"><span class="ico">▦</span>التقارير</button>
   </nav>
 </div>
 

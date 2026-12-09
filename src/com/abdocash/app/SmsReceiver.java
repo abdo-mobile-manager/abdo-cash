@@ -48,6 +48,7 @@ public class SmsReceiver extends BroadcastReceiver {
             item.put("address", address == null ? "" : address);
             item.put("body", body);
             item.put("date", date);
+            item.put("key", SmsParser.key(address, body, date));
             item.put("parsed", p);
             appendPending(ctx, item);
             notify(ctx, p);
@@ -64,7 +65,10 @@ public class SmsReceiver extends BroadcastReceiver {
         try {
             JSONArray arr = readPending(c);
             for (int i = 0; i < arr.length(); i++) {
-                if (arr.optJSONObject(i) != null && item.optString("id").equals(arr.optJSONObject(i).optString("id"))) return;
+                JSONObject old = arr.optJSONObject(i);
+                if (old == null) continue;
+                if (item.optString("id").equals(old.optString("id"))) return;
+                if (item.optString("key").length() > 0 && item.optString("key").equals(old.optString("key"))) return;
             }
             arr.put(item);
             while (arr.length() > 300) arr.remove(0);

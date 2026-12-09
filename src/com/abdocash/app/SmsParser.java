@@ -55,6 +55,13 @@ public class SmsParser {
         return "other";
     }
 
+    /** One key per physical message, so the receiver and an inbox scan cannot both queue it. */
+    public static String key(String address, String body, long date) {
+        String b = normalise(body).replaceAll("\\s+", " ").trim();
+        long bucket = date / 120000L;
+        return (address == null ? "" : address.trim()) + "|" + b + "|" + bucket;
+    }
+
     public static JSONObject parse(String address, String body) {
         JSONObject o = new JSONObject();
         try {

@@ -36,6 +36,7 @@ public class SmsReader {
                 item.put("address", address == null ? "" : address);
                 item.put("body", body == null ? "" : body);
                 item.put("date", date);
+                item.put("key", SmsParser.key(address, body, date));
                 item.put("parsed", p);
                 out.put(item);
                 n++;

@@ -94,9 +94,9 @@
     var pad = $('pad');
     var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'];
     pad.innerHTML = keys.map(function (k) {
-      if (k === 'bio') return '<button data-action="biometric" class="wide">☝</button>';
-      if (k === 'del') return '<button data-action="pad-del">⌫</button>';
-      return '<button data-action="pad-' + k + '">' + k + '</button>';
+      if (k === 'bio') return '<button id="padBio" data-action="biometric" class="wide">☝</button>';
+      if (k === 'del') return '<button id="padDel" data-action="pad-del">⌫</button>';
+      return '<button id="pad' + k + '" data-action="pad-' + k + '">' + k + '</button>';
     }).join('');
     $('btnBio').classList.toggle('hidden', !(ABDO.biometricAvailable() && ABDO.biometricEnabled()));
     if (ABDO.biometricAvailable() && ABDO.biometricEnabled()) setTimeout(function () { ABDO.promptBiometric(); }, 350);
@@ -469,7 +469,7 @@
     }
     h += '<div class="field"><label>التاريخ</label><input id="f_date" type="date" value="' + esc(f.date) + '"></div>';
     h += '<div class="field"><label>ملاحظة</label><input id="f_note" placeholder="اختياري" value="' + esc(f.note) + '"></div>';
-    h += '<button class="btn" data-action="op:save">حفظ العملية</button>';
+    h += '<button class="btn" id="btnSaveOp" data-action="op:save">حفظ العملية</button>';
     return h;
   }
 
@@ -568,8 +568,8 @@
     h += '<h3 class="sec">أدوات</h3><div class="quick">' +
       '<button data-action="view:log"><span class="ico">▤</span>سجل العمليات</button>' +
       '<button data-action="day:close"><span class="ico">🔒</span>تقفيل اليوم</button>' +
-      '<button data-action="backup:export"><span class="ico">⤓</span>نسخة احتياطية</button>' +
-      '<button data-action="backup:import"><span class="ico">⤒</span>استرجاع</button>' +
+      '<button id="btnExport2" data-action="backup:export"><span class="ico">⤓</span>نسخة احتياطية</button>' +
+      '<button id="btnImport2" data-action="backup:import"><span class="ico">⤒</span>استرجاع</button>' +
       '<button data-action="view:audit"><span class="ico">✎</span>سجل التعديلات</button>' +
       '<button data-action="view:settings"><span class="ico">⚙</span>الإعدادات</button>' +
       '<button data-action="tab:sms"><span class="ico">✉</span>رسايل المحافظ</button>' +
@@ -606,19 +606,36 @@
   }
 
   /* ---------- SMS ---------- */
+  function pruneSmsKeys() {
+    var keys = Object.keys(S.smsKeys || {});
+    if (keys.length <= 800) return;
+    keys.sort(function (a, b) { return (S.smsKeys[a] || 0) - (S.smsKeys[b] || 0); });
+    keys.slice(0, keys.length - 800).forEach(function (k) { delete S.smsKeys[k]; });
+  }
+
   function refreshSmsQueue() {
     var file = [];
     try {
       var raw = ABDO.pendingSms();
       file = raw ? JSON.parse(raw) : [];
     } catch (e) { file = []; }
-    var merged = pending.slice();
-    file.forEach(function (x) {
-      if (!x || !x.id) return;
-      if (!merged.some(function (p) { return p.id === x.id; })) merged.push(x);
-    });
+    var merged = [];
+    function accept(item) {
+      if (!item || !item.id) return;
+      if (merged.some(function (p) { return p.id === item.id; })) return;
+      var k = C.smsKeyOf(item);
+      var alreadyInMemory = pending.some(function (p) { return p.id === item.id; });
+      if (S.smsKeys[k] && !alreadyInMemory) return;
+      S.smsKeys[k] = S.smsKeys[k] || Date.now();
+      merged.push(item);
+    }
+    pending.forEach(accept);
+    file.forEach(accept);
+    var dropped = pending.length + file.length !== merged.length;
     pending = merged;
-    updateBadge();
+    pruneSmsKeys();
+    if (dropped || file.length !== pending.length) storeQueue();
+    else updateBadge();
   }
 
   function autoPostQueue() {
@@ -657,9 +674,13 @@
     arr.forEach(function (item) {
       if (!item || !item.id) return;
       if (S.smsSeen[item.id]) return;
+      var k = C.smsKeyOf(item);
+      if (S.smsKeys[k]) { S.smsSeen[item.id] = Date.now(); return; }
+      if (pending.some(function (p) { return p.id === item.id || C.smsKeyOf(p) === k; })) return;
       S.smsSeen[item.id] = Date.now();
-      var exists = pending.some(function (p) { return p.id === item.id; });
-      if (!exists) { pending.push(item); added++; }
+      S.smsKeys[k] = Date.now();
+      pending.push(item);
+      added++;
     });
     S.settings.lastSmsScan = Date.now();
     save();
@@ -721,7 +742,7 @@
       '</select></div>' +
       '<div class="field"><label>الحساب</label><select id="s_acc">' + acctOptions(pre.accountId) + '</select></div>' +
       '<div class="field"><label>المبلغ</label><input id="s_amount" inputmode="decimal" value="' + esc(p.amount || '') + '"></div>' +
-      '<div class="btns"><button class="btn" data-action="sms:save">حفظ</button>' +
+      '<div class="btns"><button class="btn" id="btnSaveSms" data-action="sms:save">حفظ</button>' +
       '<button class="btn ghost" data-action="sms:cancel">إلغاء</button></div>');
   }
 
@@ -764,14 +785,15 @@
     h += '<div class="card" style="margin-bottom:10px"><div class="k">القفل</div>' +
       '<div class="stat-line"><span>رقم سري</span><b>' + (ABDO.hasPin() ? 'مفعّل' : 'مقفول') + '</b></div>' +
       '<div class="stat-line"><span>البصمة</span><b>' + (ABDO.biometricAvailable() ? (ABDO.biometricEnabled() ? 'مفعّلة' : 'متاحة') : 'مش متاحة') + '</b></div>' +
-      '<div class="btns"><button class="btn ghost small" data-action="pin:set">' + (ABDO.hasPin() ? 'تغيير الرقم السري' : 'ضع رقم سري') + '</button>' +
-      '<button class="btn ghost small" data-action="bio:toggle">' + (ABDO.biometricEnabled() ? 'اقفل البصمة' : 'فعّل البصمة') + '</button></div></div>';
+      '<div class="btns"><button class="btn ghost small" id="btnPin" data-action="pin:set">' + (ABDO.hasPin() ? 'تغيير الرقم السري' : 'ضع رقم سري') + '</button>' +
+      '<button class="btn ghost small" id="btnBioToggle" data-action="bio:toggle">' + (ABDO.biometricEnabled() ? 'اقفل البصمة' : 'فعّل البصمة') + '</button></div></div>';
     h += '<div class="card" style="margin-bottom:10px"><div class="k">الرسايل</div>' +
       '<div class="stat-line"><span>إذن قراءة الرسايل</span><b>' + (ABDO.hasSmsPermission() ? 'مسموح' : 'مش مسموح') + '</b></div>' +
       '<div class="stat-line"><span>ترحيل تلقائي</span><b>' + (S.settings.autoPost ? 'مفعّل' : 'مقفول') + '</b></div>' +
       '<div class="note" style="margin:8px 0">لما الترحيل التلقائي يبقى مقفول، الرسالة بتستنى تأكيدك. لو فعّلته، الرسايل الواضحة بتتحول لعملية لوحدها.</div>' +
       '<div class="btns"><button class="btn ghost small" data-action="sms:perm">إذن الرسايل</button>' +
-      '<button class="btn ghost small" data-action="autopost:toggle">' + (S.settings.autoPost ? 'اقفل الترحيل' : 'فعّل الترحيل') + '</button></div></div>';
+      '<button class="btn ghost small" id="btnAuto" data-action="autopost:toggle">' + (S.settings.autoPost ? 'اقفل الترحيل' : 'فعّل الترحيل') + '</button></div>' +
+      '<div style="margin-top:8px"><button class="btn ghost small" id="btnForget" data-action="sms:forget">امسح سجل الرسايل المقروءة</button></div></div>';
     h += '<div class="card" style="margin-bottom:10px"><div class="k">العمولة الافتراضية</div>' +
       '<div class="field"><label>نسبة العمولة %</label><input id="st_pct" inputmode="decimal" value="' + esc(S.settings.commissionPct) + '"></div>' +
       '<div class="field"><label>أقل عمولة</label><input id="st_min" inputmode="decimal" value="' + esc(S.settings.commissionMin) + '"></div>' +
@@ -779,8 +801,8 @@
       '<button class="btn ghost small" data-action="settings:save">حفظ</button></div>';
     h += '<div class="card" style="margin-bottom:10px"><div class="k">النسخ الاحتياطي</div>' +
       '<div class="note" style="margin-bottom:8px">البيانات محفوظة على التليفون بس. اعمل نسخة احتياطية بين فترة والتانية، وبالأخص قبل ما تشيل التطبيق.</div>' +
-      '<div class="btns"><button class="btn ghost small" data-action="backup:export">تصدير ملف</button>' +
-      '<button class="btn ghost small" data-action="backup:import">استرجاع ملف</button></div></div>';
+      '<div class="btns"><button class="btn ghost small" id="btnExport" data-action="backup:export">تصدير ملف</button>' +
+      '<button class="btn ghost small" id="btnImport" data-action="backup:import">استرجاع ملف</button></div></div>';
     h += '<div class="card"><div class="k">عن التطبيق</div>' +
       '<div class="stat-line"><span>الإصدار</span><b>' + esc(ABDO.version()) + '</b></div>' +
       '<div class="stat-line"><span>العمليات</span><b>' + S.ops.filter(function (o) { return !o.deleted; }).length + '</b></div>' +
@@ -800,7 +822,7 @@
         }).join('') + '</select></div>' +
         '<div class="field"><label>رقم الخط</label><input id="a_num" inputmode="numeric" value="' + esc(a ? a.number : '') + '"></div>' : '') +
       '<div class="field"><label>الرصيد الافتتاحي</label><input id="a_open" inputmode="decimal" value="' + esc(a ? a.opening : 0) + '"></div>' +
-      '<div class="btns"><button class="btn" data-action="acc:save' + (a ? ':' + a.id : ':' + k) + '">حفظ</button>' +
+      '<div class="btns"><button class="btn" id="btnSaveAcc" data-action="acc:save' + (a ? ':' + a.id : ':' + k) + '">حفظ</button>' +
       '<button class="btn ghost" data-action="sheet:close">إلغاء</button></div>' +
       (a ? '<div style="margin-top:10px"><button class="btn danger" data-action="acc:del:' + a.id + '">أرشفة الحساب</button></div>' : ''));
   }
@@ -811,7 +833,7 @@
       '<div class="field"><label>الاسم</label><input id="p_name" value="' + esc(p ? p.name : '') + '"></div>' +
       '<div class="field"><label>الموبايل</label><input id="p_phone" inputmode="tel" value="' + esc(p ? p.phone : '') + '"></div>' +
       '<div class="field"><label>ملاحظة</label><input id="p_note" value="' + esc(p ? p.note : '') + '"></div>' +
-      '<div class="btns"><button class="btn" data-action="person:save' + (p ? ':' + p.id : '') + '">حفظ</button>' +
+      '<div class="btns"><button class="btn" id="btnSavePerson" data-action="person:save' + (p ? ':' + p.id : '') + '">حفظ</button>' +
       '<button class="btn ghost" data-action="sheet:close">إلغاء</button></div>');
   }
 
@@ -849,7 +871,7 @@
       '<div class="note" style="margin:8px 0">عدّ الكاش اللي في إيدك واكتبه، والفرق هيتسجل في السجل.</div>' +
       '<div class="field"><label>الكاش اللي عددته</label><input id="d_count" inputmode="decimal" placeholder="' + money(s.cash) + '"></div>' +
       '<div class="field"><label>ملاحظة</label><input id="d_note" placeholder="اختياري"></div>' +
-      '<div class="btns"><button class="btn" data-action="day:save">اقفل اليوم</button>' +
+      '<div class="btns"><button class="btn" id="btnDaySave" data-action="day:save">اقفل اليوم</button>' +
       '<button class="btn ghost" data-action="sheet:close">إلغاء</button></div>');
   }
 
@@ -858,8 +880,8 @@
       '<div class="quick">' +
       '<button data-action="view:settings"><span class="ico">⚙</span>الإعدادات</button>' +
       '<button data-action="view:audit"><span class="ico">✎</span>سجل التعديلات</button>' +
-      '<button data-action="backup:export"><span class="ico">⤓</span>نسخة احتياطية</button>' +
-      '<button data-action="backup:import"><span class="ico">⤒</span>استرجاع</button>' +
+      '<button id="btnExport2" data-action="backup:export"><span class="ico">⤓</span>نسخة احتياطية</button>' +
+      '<button id="btnImport2" data-action="backup:import"><span class="ico">⤒</span>استرجاع</button>' +
       '<button data-action="day:close"><span class="ico">🔒</span>تقفيل اليوم</button>' +
       '<button data-action="lock:now"><span class="ico">🔑</span>اقفل التطبيق</button></div>' +
       '<div class="note" style="margin-top:12px">Abdo Cash · بياناتك على تليفونك بس.</div>');
@@ -995,6 +1017,11 @@
       case 'share:summary': shareSummary(); return;
       case 'sms:perm': ABDO.requestSmsPermission(); return;
       case 'sms:scan': scanSms(); return;
+      case 'sms:forget':
+        ask('سجل الرسايل', 'هيتم نسيان الرسايل اللي اتقرت قبل كده، وأول قراءة جديدة هتعرض تاني رسايل آخر ٤٥ يوم.', 'امسح', function () {
+          S.smsKeys = {}; S.smsSeen = {}; S.settings.lastSmsScan = 0; save(); go('settings'); toast('اتمسح');
+        }, true);
+        return;
       case 'sms:paste': sheetPaste(); return;
       case 'sms:pastego': doPaste(); return;
       case 'sms:save': saveSmsOp(); return;

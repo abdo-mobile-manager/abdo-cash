@@ -33,6 +33,9 @@ jobs:
           echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
 
       - name: Build the APK
+        env:
+          APP_VERSION_CODE: '2'
+          APP_VERSION_NAME: '1.0.1'
         run: |
           bash build.sh
           cp /tmp/build/abdo-cash.apk /tmp/app.apk

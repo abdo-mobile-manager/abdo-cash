@@ -77,6 +77,7 @@
       audit: [],
       days: [],
       smsSeen: {},
+      smsKeys: {},
       counters: { acc: 0, person: 0, op: 0, audit: 0 }
     };
   }
@@ -109,6 +110,7 @@
     st.audit = st.audit || [];
     st.days = st.days || [];
     st.smsSeen = st.smsSeen || {};
+    st.smsKeys = st.smsKeys || {};
     st.counters = Object.assign({ acc: 0, person: 0, op: 0, audit: 0 }, st.counters || {});
     return st;
   }
@@ -549,6 +551,14 @@
     return isFinite(n) ? n : null;
   }
 
+  /** One key per physical SMS: same sender, same text, within the same two minutes. */
+  function smsKeyOf(item) {
+    if (item && item.key) return item.key;
+    var body = normDigits((item && item.body) || '').replace(/\s+/g, ' ').trim();
+    var bucket = Math.floor(((item && item.date) || 0) / 120000);
+    return ((item && item.address) || '').trim() + '|' + body + '|' + bucket;
+  }
+
   function parseSms(address, body) {
     var text = normDigits(body);
     var res = {
@@ -674,6 +684,7 @@
     normDigits: normDigits,
     providerOf: providerOf,
     parseSms: parseSms,
+    smsKeyOf: smsKeyOf,
     parseNumStr: parseNumStr,
     matchAccount: matchAccount,
     smsToOp: smsToOp,
