@@ -1,0 +1,235 @@
+{
+ "app": "Abdo Cash",
+ "kind": "backup",
+ "version": "1.0.1 (2)",
+ "exportedAt": "2026-12-09T02:48:47.659Z",
+ "state": {
+  "schema": 1,
+  "createdAt": 1796784527450,
+  "updatedAt": 1796784527625,
+  "settings": {
+   "autoPost": false,
+   "smsScan": true,
+   "lastSmsScan": 0,
+   "commissionPct": 0.5,
+   "commissionMin": 1,
+   "ownerName": ""
+  },
+  "accounts": [
+   {
+    "id": "acc-1",
+    "kind": "cash",
+    "name": "الخزنة",
+    "provider": "",
+    "number": "",
+    "opening": 0,
+    "createdAt": 1796784527450,
+    "archived": false
+   },
+   {
+    "id": "acc-2",
+    "kind": "line",
+    "name": "Line1",
+    "provider": "vodafone",
+    "number": "01012345678",
+    "opening": 500,
+    "createdAt": 1796784527488,
+    "archived": false
+   }
+  ],
+  "people": [
+   {
+    "id": "person-1",
+    "name": "Mohamed",
+    "phone": "",
+    "note": "",
+    "createdAt": 1796784527537,
+    "archived": false
+   }
+  ],
+  "ops": [
+   {
+    "id": "op-1",
+    "ts": 1796784527503,
+    "type": "in",
+    "accountId": "acc-1",
+    "toAccountId": "",
+    "cashAccountId": "acc-1",
+    "personId": "",
+    "amount": 1000,
+    "commission": 0,
+    "fee": 0,
+    "category": "",
+    "note": "",
+    "settled": true,
+    "source": "manual",
+    "smsId": "",
+    "deleted": false
+   },
+   {
+    "id": "op-2",
+    "ts": 1796784527520,
+    "type": "out",
+    "accountId": "acc-1",
+    "toAccountId": "",
+    "cashAccountId": "acc-1",
+    "personId": "",
+    "amount": 200,
+    "commission": 0,
+    "fee": 0,
+    "category": "expense",
+    "note": "",
+    "settled": true,
+    "source": "manual",
+    "smsId": "",
+    "deleted": false
+   },
+   {
+    "id": "op-3",
+    "ts": 1796784527552,
+    "type": "line_to_person",
+    "accountId": "acc-2",
+    "toAccountId": "",
+    "cashAccountId": "acc-1",
+    "personId": "person-1",
+    "amount": 200,
+    "commission": 4,
+    "fee": 1,
+    "category": "",
+    "note": "",
+    "settled": true,
+    "source": "manual",
+    "smsId": "",
+    "deleted": false
+   },
+   {
+    "id": "op-4",
+    "ts": 1796784527570,
+    "type": "debt_owed_to_me",
+    "accountId": "acc-1",
+    "toAccountId": "",
+    "cashAccountId": "acc-1",
+    "personId": "person-1",
+    "amount": 300,
+    "commission": 0,
+    "fee": 0,
+    "category": "",
+    "note": "",
+    "settled": true,
+    "source": "manual",
+    "smsId": "",
+    "deleted": false
+   },
+   {
+    "id": "op-5",
+    "ts": 1796784527584,
+    "type": "debt_i_owe",
+    "accountId": "acc-1",
+    "toAccountId": "",
+    "cashAccountId": "acc-1",
+    "personId": "person-1",
+    "amount": 100,
+    "commission": 0,
+    "fee": 0,
+    "category": "",
+    "note": "",
+    "settled": true,
+    "source": "manual",
+    "smsId": "",
+    "deleted": false
+   }
+  ],
+  "audit": [
+   {
+    "id": "aud-1",
+    "ts": 1796784527488,
+    "action": "account_add",
+    "ref": "acc-2",
+    "summary": "حساب جديد: Line1",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-2",
+    "ts": 1796784527503,
+    "action": "op_add",
+    "ref": "op-1",
+    "summary": "عملية: دخل 1,000",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-3",
+    "ts": 1796784527520,
+    "action": "op_add",
+    "ref": "op-2",
+    "summary": "عملية: خرج 200",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-4",
+    "ts": 1796784527537,
+    "action": "person_add",
+    "ref": "person-1",
+    "summary": "شخص جديد: Mohamed",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-5",
+    "ts": 1796784527552,
+    "action": "op_add",
+    "ref": "op-3",
+    "summary": "عملية: تحويل لشخص من خط 200",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-6",
+    "ts": 1796784527570,
+    "action": "op_add",
+    "ref": "op-4",
+    "summary": "عملية: دين ليا على شخص 300",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-7",
+    "ts": 1796784527584,
+    "action": "op_add",
+    "ref": "op-5",
+    "summary": "عملية: دين عليا لشخص 100",
+    "before": null,
+    "after": null
+   },
+   {
+    "id": "aud-8",
+    "ts": 1796784527625,
+    "action": "day_close",
+    "ref": "2026-12-09",
+    "summary": "تقفيل يوم 09/12/2026",
+    "before": null,
+    "after": null
+   }
+  ],
+  "days": [
+   {
+    "date": "2026-12-09",
+    "closedAt": 1796784527625,
+    "expectedCash": 1004,
+    "countedCash": 1100,
+    "diff": 96,
+    "note": ""
+   }
+  ],
+  "smsSeen": {},
+  "smsKeys": {},
+  "counters": {
+   "acc": 2,
+   "person": 1,
+   "op": 5,
+   "audit": 8
+  }
+ }
+}
