@@ -74,6 +74,18 @@ set_field() {
   sleep 1
   close_kb
 }
+show() { # show <label>: print ids and texts currently on screen
+  dump "show-$1"
+  python3 - "artifacts/show-$1.xml" "$1" <<'PY2'
+import sys, xml.etree.ElementTree as ET
+try: root = ET.parse(sys.argv[1]).getroot()
+except Exception: print("  [screen %s: dump failed]" % sys.argv[2]); raise SystemExit(0)
+ids = sorted({n.get('resource-id') for n in root.iter('node') if n.get('resource-id')})
+texts = [(n.get('text') or '').strip()[:26] for n in root.iter('node') if (n.get('text') or '').strip()]
+print("  [screen %s] ids: %s" % (sys.argv[2], " ".join(ids)[:300]))
+print("  [screen %s] text: %s" % (sys.argv[2], " | ".join(texts)[:400]))
+PY2
+}
 grab() { # grab <label> : prints the value next to a label on the dashboard
   dump grab
   python3 - "artifacts/grab.xml" "$1" <<'PY'
@@ -113,8 +125,11 @@ if grep -q 'المتاح' artifacts/wait-tabHome.xml 2>/dev/null; then pass "fre
 echo "===== 3. PIN lock ====="
 tap_id btnMenu
 tap_text 'الإعدادات' 3
+show menu-opened
 wait_id btnPin || fail "settings screen"
+show settings
 tap_id btnPin
+show after-pin-tap
 wait_id pad1 || fail "lock keypad"
 for k in 1 2 3 4; do tap_id "pad$k"; done
 sleep 2
@@ -140,15 +155,16 @@ if grep -q 'المتاح' artifacts/05-unlocked.xml; then pass "correct PIN open
 
 echo "===== 1a. build a dummy ledger ====="
 tap_id tabAccounts
+show accounts
 tap_text '+ خط كاش' 3
 wait_id btnSaveAcc || fail "new line sheet"
-set_field a_name 'خط فودافون'
+set_field a_name 'Line1'
 set_field a_num '01012345678'
 set_field a_open '500'
 tap_id btnSaveAcc
 sleep 2
 dump 06-accounts
-if grep -q 'خط فودافون' artifacts/06-accounts.xml; then pass "line account created with opening 500"; else fail "line account"; fi
+if grep -q 'Line1' artifacts/06-accounts.xml; then pass "line account created with opening 500"; else fail "line account"; fi
 tap_id tabNew
 wait_id f_amount || fail "new op form"
 set_field f_amount '1000'
@@ -158,11 +174,11 @@ dump 07-after-income
 if grep -q '1,500' artifacts/07-after-income.xml; then pass "income 1000 saved, available 1,500"; else fail "income 1000"; fi
 tap_id tabNew
 wait_id f_amount
-tap_text 'تحويل لشخص من خط' 3
+tap_text 'تحويل لشخص' 3
 sleep 1
 tap_id f_account
-tap_text 'خط فودافون' 3
-set_field f_newperson 'محمد'
+tap_text 'Line1' 3
+set_field f_newperson 'Mohamed'
 set_field f_amount '100'
 set_field f_comm '5'
 set_field f_fee '1'
@@ -173,19 +189,19 @@ snap 08-after-line
 if grep -q '1,504' artifacts/08-after-line.xml; then pass "line transfer with commission: available 1,504"; else fail "line transfer (expected 1,504)"; fi
 tap_id tabNew
 wait_id f_amount
-tap_text 'دين ليا على شخص' 3
+tap_text 'دين ليا' 3
 sleep 1
 tap_id f_person
-tap_text 'محمد' 3
+tap_text 'Mohamed' 3
 set_field f_amount '300'
 tap_id btnSaveOp
 sleep 2
 tap_id tabNew
 wait_id f_amount
-tap_text 'دين عليا لشخص' 3
+tap_text 'دين عليا' 3
 sleep 1
 tap_id f_person
-tap_text 'محمد' 3
+tap_text 'Mohamed' 3
 set_field f_amount '100'
 tap_id btnSaveOp
 sleep 3
@@ -205,7 +221,8 @@ if grep -q 'اليوم مقفول' artifacts/10-dayclosed.xml; then pass "day cl
 
 echo "===== 1c. export through the real picker ====="
 tap_id btnMenu
-tap_text 'نسخة احتياطية' 3
+show menu
+ tap_text 'نسخة احتياطية' 3
 sleep 4
 dump 11-picker
 snap 11-picker
@@ -246,7 +263,8 @@ wait_id tabHome || fail "app after wipe"
 dump 12-wiped
 if grep -q '0' artifacts/12-wiped.xml; then pass "app is empty after the wipe"; fi
 tap_id btnMenu
-tap_text 'استرجاع' 3
+show menu2
+ tap_text 'استرجاع' 3
 sleep 4
 dump 13-importpicker
 snap 13-importpicker
