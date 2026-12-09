@@ -218,7 +218,10 @@ f=$(nxt); dump "$f"; cp "artifacts/$f.xml" artifacts/12-after-save.xml 2>/dev/nu
 { adb shell ls -la /sdcard/Download/; adb shell ls -la /sdcard/Documents/; adb shell ls -la /sdcard/; } > artifacts/sdcard-listing.txt 2>&1
 BK=""
 for i in 1 2 3 4 5 6; do
-  BK=$(adb shell find /sdcard -maxdepth 4 -name 'AbdoCash-backup*' 2>/dev/null | tr -d '\r' | head -1)
+  for dir in /sdcard/Download /sdcard/Documents /sdcard; do
+    name=$(adb shell ls "$dir" 2>/dev/null | tr -d '\r' | grep -i 'AbdoCash-backup' | head -1)
+    [ -n "$name" ] && BK="$dir/$name" && break
+  done
   [ -n "$BK" ] && break
   sleep 5
 done
@@ -266,6 +269,7 @@ if [ -n "$BK" ]; then
   sleep 4
   wait_title 'Abdo Cash'
   snap 13-after-roundtrip
+  RT=1
   HOME2=$(home_text)
   echo "after round trip: $HOME2"
   if [ "$HOME2" = "$HOME1" ]; then
@@ -313,7 +317,8 @@ for k in 1 2 3 4; do tap_raw_id "pad$k"; done
 sleep 3
 wait_title 'Abdo Cash' && pass "the right PIN opens the book" || fail "the right PIN did not open the book"
 HOME3=$(home_text)
-if [ -z "$HOME1" ] || echo "$HOME1" | grep -q '^$'; then
+if [ "${RT:-0}" != "1" ]; then
+  echo "  (the round trip did not complete, so there is nothing to compare across the lock)"
   echo "  (no imported book to compare across the lock)"
 elif [ "$HOME3" = "$HOME1" ]; then pass "the book is intact after the lock: $HOME3"; else fail "book changed across the lock: [$HOME3]"; fi
 
@@ -325,7 +330,11 @@ adb emu sms send 01012345678 "$MSG" || echo "  (adb emu sms send failed)"
 sleep 4
 adb shell am force-stop "$PKG"; sleep 2; start_app
 tap_raw_text 'الرسايل'
-sleep 3
+for i in 1 2 3 4 5; do
+  T=$(title); [ "$T" = "رسايل المحافظ" ] && break; tap_raw_text 'الرسايل'; sleep 2
+done
+echo "  (sms screen title: $(title))"
+sleep 2
 dump 30-queue
 snap 30-queue
 Q=$(grep -o 'تأكيد وعمل عملية' artifacts/30-queue.xml | wc -l)
