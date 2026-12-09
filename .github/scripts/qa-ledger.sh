@@ -96,28 +96,28 @@ print("  [screen %s] ids: %s" % (sys.argv[2], " ".join(ids)[:300]))
 print("  [screen %s] text: %s" % (sys.argv[2], " | ".join(texts)[:400]))
 PY2
 }
-grab() { # grab <label> : prints the value next to a label on the dashboard
+grab() { # grab <label>: the value that follows this label on screen
   dump grab
-  python3 - "artifacts/grab.xml" "$1" <<'PY'
+  python3 - "artifacts/grab.xml" "$1" <<'PY2'
 import sys, re, xml.etree.ElementTree as ET
-f, label = sys.argv[1], sys.argv[2]
-try: root = ET.parse(f).getroot()
-except Exception: sys.exit(1)
-nodes = [(n.get('text') or '', n.get('bounds')) for n in root.iter('node')]
-for i, (t, b) in enumerate(nodes):
-    if t.strip() == label and b:
-        y = sum(map(int, re.findall(r'-?\d+', b))[1::2]) / 2
-        best = None
-        for t2, b2 in nodes:
-            if not b2 or t2 == label: continue
-            nums = list(map(int, re.findall(r'-?\d+', b2)))
-            y2 = (nums[1] + nums[3]) / 2
-            if abs(y2 - y) < 90 and t2.strip():
-                d = abs(y2 - y)
-                if best is None or d < best[0]: best = (d, t2.strip())
-        if best: print(best[1])
-        break
-PY
+try: root = ET.parse(sys.argv[1]).getroot()
+except Exception: sys.exit(0)
+label = sys.argv[2]
+rows = []
+for n in root.iter('node'):
+    t = (n.get('text') or '').strip()
+    b = n.get('bounds') or ''
+    if not t or not b: continue
+    nums = list(map(int, re.findall(r'-?\d+', b)))
+    rows.append((nums[1], nums[0], t))
+rows.sort()
+texts = [t for _, _, t in rows]
+for i, t in enumerate(texts):
+    if t == label or t.startswith(label):
+        for t2 in texts[i + 1:i + 4]:
+            if re.search(r'\d', t2) and len(t2) < 24:
+                print(t2); raise SystemExit(0)
+PY2
 }
 start_app() { adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 7; }
 
