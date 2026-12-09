@@ -7,7 +7,17 @@ pass() { echo "CHECK OK: $*"; }
 fail() { echo "CHECK FAIL: $*"; FAILS=$((FAILS+1)); }
 
 snap() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1 && adb pull "/sdcard/$1.png" "artifacts/$1.png" >/dev/null 2>&1; }
-dump() { adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1; adb pull "/sdcard/$1.xml" "artifacts/$1.xml" >/dev/null 2>&1; }
+dump() { # dump <name>: dump until two consecutive trees match, so taps use fresh coordinates
+  local i
+  for i in 1 2 3 4; do
+    adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1
+    adb pull "/sdcard/$1.xml" "artifacts/$1.xml" >/dev/null 2>&1
+    [ "$i" = "1" ] && cp "artifacts/$1.xml" "artifacts/$1.prev.xml" 2>/dev/null
+    if diff -q "artifacts/$1.prev.xml" "artifacts/$1.xml" >/dev/null 2>&1; then return 0; fi
+    cp "artifacts/$1.xml" "artifacts/$1.prev.xml" 2>/dev/null
+    sleep 2
+  done
+}
 tap() { adb shell input tap "$1" "$2"; sleep 1; }
 center_id() {
   python3 - "$1" "$2" <<'PY'
@@ -128,7 +138,8 @@ tap_text 'الإعدادات' 3
 show menu-opened
 wait_id btnPin || fail "settings screen"
 show settings
-tap_id btnPin
+tap_text 'ضع رقم سري' 4
+sleep 2
 show after-pin-tap
 wait_id pad1 || fail "lock keypad"
 for k in 1 2 3 4; do tap_id "pad$k"; done
