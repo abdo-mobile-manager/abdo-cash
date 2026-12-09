@@ -5,6 +5,8 @@
 PKG=com.abdocash.app
 FIXTURE=.github/fixtures/qa-ledger.json
 mkdir -p artifacts
+N=0
+nxt() { N=$((N+1)); echo "d$N"; }
 FAILS=0
 pass() { echo "CHECK OK: $*"; }
 fail() { echo "CHECK FAIL: $*"; FAILS=$((FAILS+1)); }
@@ -65,20 +67,20 @@ wait_title() {
 close_kb() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4; sleep 1; fi; }
 dismiss_dialog() { dump dlg; if grep -q 'اختار الشخص' artifacts/dlg.xml 2>/dev/null; then adb shell input keyevent 4; sleep 1; fi; }
 tap_raw_id() {
-  local i xy
+  local i xy f
   for i in 1 2 3; do
-    dump "rid-$1"
-    xy=$(center_id "artifacts/rid-$1.xml" "$1")
+    f=$(nxt); dump "$f"
+    xy=$(center_id "artifacts/$f.xml" "$1")
     if [ -n "$xy" ]; then set -- $xy; tap "$1" "$2"; return 0; fi
     sleep 2
   done
   echo "  (id $1 not on screen)"; return 1
 }
 tap_raw_text() {
-  local i xy
+  local i xy f
   for i in 1 2 3; do
-    dump "rtx-$1"
-    xy=$(center_text "artifacts/rtx-$1.xml" "$1")
+    f=$(nxt); dump "$f"
+    xy=$(center_text "artifacts/$f.xml" "$1")
     if [ -n "$xy" ]; then set -- $xy; tap "$1" "$2"; return 0; fi
     sleep 2
   done
@@ -86,12 +88,12 @@ tap_raw_text() {
 }
 # tap_ok <id|text> <value> <proof>   -> taps and retries until <proof> shows up (id or text)
 tap_ok() {
-  local kind=$1 val=$2 proof=$3 i
+  local kind=$1 val=$2 proof=$3 i f
   for i in 1 2 3 4; do
     if [ "$kind" = id ]; then tap_raw_id "$val"; else tap_raw_text "$val"; fi
     sleep 2
-    dump "proof-$proof"
-    if [ -n "$(center_id "artifacts/proof-$proof.xml" "$proof")" ] || [ -n "$(center_text "artifacts/proof-$proof.xml" "$proof")" ]; then
+    f=$(nxt); dump "$f"
+    if [ -n "$(center_id "artifacts/$f.xml" "$proof")" ] || [ -n "$(center_text "artifacts/$f.xml" "$proof")" ]; then
       return 0
     fi
     dismiss_dialog
@@ -130,7 +132,7 @@ for i, t in enumerate(texts):
 PY
 }
 start_app() { adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 6; }
-screen_has() { dump "has-$1"; grep -q "$1" "artifacts/has-$1.xml" 2>/dev/null; }
+screen_has() { local f; f=$(nxt); dump "$f"; grep -q "$1" "artifacts/$f.xml" 2>/dev/null; }
 
 echo "===== install and clean start ====="
 adb install -r /tmp/app.apk; echo "install exit=$?"
