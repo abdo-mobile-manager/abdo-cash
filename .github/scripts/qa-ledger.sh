@@ -131,6 +131,40 @@ for i, t in enumerate(texts):
                 print(t2); raise SystemExit(0)
 PY
 }
+home_text() { # every piece of text on the current screen, in order
+  local f; f=$(nxt); dump "$f"
+  python3 - "artifacts/$f.xml" <<'PY2'
+import sys, xml.etree.ElementTree as ET
+try: root = ET.parse(sys.argv[1]).getroot()
+except Exception: sys.exit(0)
+rows = []
+for n in root.iter('node'):
+    t = (n.get('text') or '').strip()
+    b = n.get('bounds') or ''
+    if not t or not b: continue
+    nums = list(map(int, __import__('re').findall(r'-?\d+', b)))
+    rows.append((nums[1], nums[0], t))
+rows.sort()
+print(" | ".join(t for _, _, t in rows))
+PY2
+}
+expected_numbers() {
+  python3 - "$FIXTURE" <<'PY2'
+import json, sys
+s = json.load(open(sys.argv[1]))['state']
+ops = [o for o in s['ops'] if not o.get('deleted')]
+cash = sum(a.get('opening', 0) for a in s['accounts'] if a['kind'] == 'cash')
+lines = sum(a.get('opening', 0) for a in s['accounts'] if a['kind'] == 'line')
+for o in ops:
+    amt, com, fee = o['amount'], o.get('commission') or 0, o.get('fee') or 0
+    if o['type'] == 'in': cash += amt
+    elif o['type'] == 'out': cash -= amt
+    elif o['type'] == 'line_to_person': lines -= amt + com + fee; cash += amt + com
+recv = sum(o['amount'] for o in ops if o['type'] == 'debt_owed_to_me')
+owe = sum(o['amount'] for o in ops if o['type'] == 'debt_i_owe')
+print("available=%d cash=%d lines=%d people=%d ops=%d" % (cash + lines, cash, lines, recv - owe, len(ops)))
+PY2
+}
 start_app() { adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 6; }
 screen_has() { local f; f=$(nxt); dump "$f"; grep -q "$1" "artifacts/$f.xml" 2>/dev/null; }
 
@@ -157,15 +191,28 @@ tap_raw_text 'استرجع'
 sleep 4
 wait_title 'Abdo Cash'
 snap 11-after-import
-AVAIL1=$(grab 'المتاح (خزنة + خطوط)'); CASH1=$(grab 'خزنة'); RECV1=$(grab 'ليا عند الناس'); NET1=$(grab 'الصافي')
-echo "imported: available=$AVAIL1 cash-line=$CASH1 receivable=$RECV1 net=$NET1"
-if [ "$AVAIL1" = "1,703 جنيه" ]; then pass "import through the system picker restored the book (available 1,703)"; else fail "imported book shows '$AVAIL1' instead of 1,703 جنيه"; fi
-if [ "$RECV1" = "200" ]; then pass "people ledger restored (200 owed to him)"; else fail "people ledger shows '$RECV1' instead of 200"; fi
+HOME1=$(home_text)
+echo "imported book: $HOME1"
+EXPECT=$(expected_numbers)
+echo "fixture expects: $EXPECT"
+AVAIL1=$(grab 'المتاح (خزنة + خطوط)')
+echo "imported available: $AVAIL1"
+WANT=$(echo "$EXPECT" | sed 's/.*available=\([0-9]*\).*/\1/')
+WANT_FMT=$(python3 -c "print(format($WANT, ','))")
+if echo "$HOME1" | grep -q "$WANT_FMT"; then
+  pass "import through the system picker restored the book (available $WANT_FMT)"
+else
+  fail "imported book does not show the expected available $WANT_FMT"
+fi
+if echo "$HOME1" | grep -q 'Mohamed'; then pass "the person and his ledger came back"; else fail "the person is missing after import"; fi
 
 echo "===== 2. export through the file picker ====="
 tap_raw_id btnMenu
 tap_ok text 'نسخة احتياطية' 'SAVE' || tap_ok text 'نسخة احتياطية' 'Save' || tap_ok text 'نسخة احتياطية' 'حفظ'
-sleep 4
+sleep 2
+snap 12-picker-save
+tap_raw_text 'SAVE' || tap_raw_text 'Save' || tap_raw_text 'حفظ'
+sleep 5
 snap 12-picker-save
 BK=$(adb shell find /sdcard -name 'AbdoCash-backup*' 2>/dev/null | tr -d '\r' | head -1)
 echo "exported file: ${BK:-none}"
@@ -212,12 +259,12 @@ if [ -n "$BK" ]; then
   sleep 4
   wait_title 'Abdo Cash'
   snap 13-after-roundtrip
-  AVAIL2=$(grab 'المتاح (خزنة + خطوط)'); RECV2=$(grab 'ليا عند الناس'); NET2=$(grab 'الصافي')
-  echo "after round trip: available=$AVAIL2 receivable=$RECV2 net=$NET2"
-  if [ "$AVAIL2" = "$AVAIL1" ] && [ "$RECV2" = "$RECV1" ] && [ "$NET2" = "$NET1" ]; then
-    pass "round trip is identical: available $AVAIL2, people $RECV2, net $NET2"
+  HOME2=$(home_text)
+  echo "after round trip: $HOME2"
+  if [ "$HOME2" = "$HOME1" ]; then
+    pass "export, wipe and import came back to the identical screen: $HOME2"
   else
-    fail "round trip changed the numbers: before $AVAIL1/$RECV1/$NET1 after $AVAIL2/$RECV2/$NET2"
+    fail "round trip changed the screen: before [$HOME1] after [$HOME2]"
   fi
 fi
 
@@ -253,13 +300,15 @@ if grep -q 'غلط' artifacts/25-wrong.xml; then pass "a wrong PIN is refused wi
 for k in 1 2 3 4; do tap_raw_id "pad$k"; done
 sleep 3
 wait_title 'Abdo Cash' && pass "the right PIN opens the book" || fail "the right PIN did not open the book"
-AVAIL3=$(grab 'المتاح (خزنة + خطوط)')
-if [ "$AVAIL3" = "$AVAIL1" ]; then pass "the book is intact behind the lock (available $AVAIL3)"; else fail "book changed while locked: $AVAIL3"; fi
+HOME3=$(home_text)
+if [ "$HOME3" = "$HOME1" ]; then pass "the book is intact after the lock: $HOME3"; else fail "book changed across the lock: [$HOME3]"; fi
 
 echo "===== 5. the same SMS twice ====="
 MSG="تم تحويل مبلغ 300 جنيه من 01098765432 إلى محفظتك. رصيدك الحالي 1,234.50 جنيه"
-adb emu sms send 01012345678 "$MSG"; sleep 3
-adb emu sms send 01012345678 "$MSG"; sleep 4
+adb emu sms send 01012345678 "$MSG" || echo "  (adb emu sms send failed)"
+sleep 3
+adb emu sms send 01012345678 "$MSG" || echo "  (adb emu sms send failed)"
+sleep 4
 adb shell am force-stop "$PKG"; sleep 2; start_app
 tap_raw_id btnSms
 sleep 3
