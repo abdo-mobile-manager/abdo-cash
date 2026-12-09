@@ -237,10 +237,15 @@ for tgt in action_menu_save; do tap_id "$tgt" && SAVED=1 && break; done
 sleep 5
 show after-save
 adb shell ls -la /sdcard/Download/ > artifacts/download-listing.txt 2>&1
-BACKUP=$(adb shell ls /sdcard/Download/ | tr -d '\r' | grep -i 'AbdoCash-backup' | head -1)
+BACKUP=$(adb shell ls /sdcard/Download/ 2>/dev/null | tr -d '\r' | grep -i 'AbdoCash-backup' | head -1)
+if [ -z "$BACKUP" ]; then
+  BK_PATH=$(adb shell find /sdcard -name 'AbdoCash-backup*' 2>/dev/null | tr -d '\r' | head -1)
+  [ -n "$BK_PATH" ] && BACKUP=$(basename "$BK_PATH") && BK_DIR=$(dirname "$BK_PATH")
+fi
+BK_DIR=${BK_DIR:-/sdcard/Download}
 echo "backup file: ${BACKUP:-none}"
 if [ -n "$BACKUP" ]; then
-  adb pull "/sdcard/Download/$BACKUP" artifacts/backup.json >/dev/null 2>&1
+  adb pull "$BK_DIR/$BACKUP" artifacts/backup.json >/dev/null 2>&1
   python3 - artifacts/backup.json <<'PY'
 import json, sys
 try:
